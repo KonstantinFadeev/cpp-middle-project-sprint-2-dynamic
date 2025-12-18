@@ -42,32 +42,9 @@ consteval bool is_string_type() {
     return std::is_same_v<BaseT, std::string> || std::is_same_v<BaseT, std::string_view>;
 }
 
-// Функция для парсинга значения с учетом спецификатора формата
 template <typename T>
-std::expected<T, scan_error> parse_value_with_format(std::string_view input, std::string_view fmt) {
+std::expected<T, scan_error> parse_value(std::string_view input) {
     using BaseT = remove_cv_t<T>;
-
-    if (fmt.empty()) {
-
-    } else if (fmt == "%d" || fmt == "d") {
-        if (!is_signed_integer<T>()) {
-            return std::unexpected(scan_error{"Specifier 'd' requires signed integer type"});
-        }
-    } else if (fmt == "%u" || fmt == "u") {
-        if (!is_unsigned_integer<T>()) {
-            return std::unexpected(scan_error{"Specifier 'u' requires unsigned integer type"});
-        }
-    } else if (fmt == "%f" || fmt == "f") {
-        if (!is_floating_point<T>()) {
-            return std::unexpected(scan_error{"Specifier 'f' requires floating point type"});
-        }
-    } else if (fmt == "%s" || fmt == "s") {
-        if (!is_string_type<T>()) {
-            return std::unexpected(scan_error{"Specifier 's' requires string type"});
-        }
-    } else {
-        return std::unexpected(scan_error{"Unknown format specifier"});
-    }
 
     if constexpr (is_signed_integer<T>() || is_unsigned_integer<T>()) {
         BaseT value;
@@ -98,6 +75,33 @@ std::expected<T, scan_error> parse_value_with_format(std::string_view input, std
     } else {
         return std::unexpected(scan_error{"Unsupported type for scanning"});
     }
+}
+
+template <typename T>
+std::expected<T, scan_error> parse_value_with_format(std::string_view input, std::string_view fmt) {
+    if (fmt.empty()) {
+        // Пустой спецификатор - автоматическое определение типа
+    } else if (fmt == "%d" || fmt == "d") {
+        if (!is_signed_integer<T>()) {
+            return std::unexpected(scan_error{"Specifier 'd' requires signed integer type"});
+        }
+    } else if (fmt == "%u" || fmt == "u") {
+        if (!is_unsigned_integer<T>()) {
+            return std::unexpected(scan_error{"Specifier 'u' requires unsigned integer type"});
+        }
+    } else if (fmt == "%f" || fmt == "f") {
+        if (!is_floating_point<T>()) {
+            return std::unexpected(scan_error{"Specifier 'f' requires floating point type"});
+        }
+    } else if (fmt == "%s" || fmt == "s") {
+        if (!is_string_type<T>()) {
+            return std::unexpected(scan_error{"Specifier 's' requires string type"});
+        }
+    } else {
+        return std::unexpected(scan_error{"Unknown format specifier"});
+    }
+
+    return parse_value<T>(input);
 }
 
 // Функция для проверки корректности входных данных и выделения из обеих строк интересующих данных для парсинга
