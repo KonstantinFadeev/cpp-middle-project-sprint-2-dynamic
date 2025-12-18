@@ -80,7 +80,7 @@ std::expected<T, scan_error> parse_value(std::string_view input) {
 template <typename T>
 std::expected<T, scan_error> parse_value_with_format(std::string_view input, std::string_view fmt) {
     if (fmt.empty()) {
-        // Пустой спецификатор - автоматическое определение типа
+        return std::unexpected(scan_error{"Empty format specifier"});
     } else if (fmt == "%d" || fmt == "d") {
         if (!is_signed_integer<T>()) {
             return std::unexpected(scan_error{"Specifier 'd' requires signed integer type"});
