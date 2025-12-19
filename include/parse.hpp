@@ -1,8 +1,11 @@
 #pragma once
 
+#include <charconv>
+#include <cstdint>
 #include <expected>
 #include <string>
 #include <string_view>
+#include <type_traits>
 #include <utility>
 #include <vector>
 
@@ -10,12 +13,95 @@
 
 namespace stdx::details {
 
-// здесь ваш код
+template <typename T>
+using remove_cv_t = std::remove_cv_t<T>;
 
-// Функция для парсинга значения с учетом спецификатора формата
+template <typename T>
+consteval bool is_signed_integer() {
+    using BaseT = remove_cv_t<T>;
+    return std::is_same_v<BaseT, int8_t> || std::is_same_v<BaseT, int16_t> || std::is_same_v<BaseT, int32_t> ||
+           std::is_same_v<BaseT, int64_t>;
+}
+
+template <typename T>
+consteval bool is_unsigned_integer() {
+    using BaseT = remove_cv_t<T>;
+    return std::is_same_v<BaseT, uint8_t> || std::is_same_v<BaseT, uint16_t> || std::is_same_v<BaseT, uint32_t> ||
+           std::is_same_v<BaseT, uint64_t>;
+}
+
+template <typename T>
+consteval bool is_floating_point() {
+    using BaseT = remove_cv_t<T>;
+    return std::is_same_v<BaseT, float> || std::is_same_v<BaseT, double>;
+}
+
+template <typename T>
+consteval bool is_string_type() {
+    using BaseT = remove_cv_t<T>;
+    return std::is_same_v<BaseT, std::string> || std::is_same_v<BaseT, std::string_view>;
+}
+
+template <typename T>
+std::expected<T, scan_error> parse_value(std::string_view input) {
+    using BaseT = remove_cv_t<T>;
+
+    if constexpr (is_signed_integer<T>() || is_unsigned_integer<T>()) {
+        BaseT value;
+        auto [ptr, ec] = std::from_chars(input.data(), input.data() + input.size(), value);
+        if (ec != std::errc{}) {
+            return std::unexpected(scan_error{"Failed to parse integer value"});
+        }
+        if (ptr != input.data() + input.size()) {
+            return std::unexpected(scan_error{"Extra characters after integer value"});
+        }
+        return static_cast<T>(value);
+    } else if constexpr (is_floating_point<T>()) {
+        BaseT value;
+        auto [ptr, ec] = std::from_chars(input.data(), input.data() + input.size(), value);
+        if (ec != std::errc{}) {
+            return std::unexpected(scan_error{"Failed to parse floating point value"});
+        }
+        if (ptr != input.data() + input.size()) {
+            return std::unexpected(scan_error{"Extra characters after floating point value"});
+        }
+        return static_cast<T>(value);
+    } else if constexpr (is_string_type<T>()) {
+        if constexpr (std::is_same_v<BaseT, std::string>) {
+            return std::string(input);
+        } else {
+            return input;
+        }
+    } else {
+        return std::unexpected(scan_error{"Unsupported type for scanning"});
+    }
+}
+
 template <typename T>
 std::expected<T, scan_error> parse_value_with_format(std::string_view input, std::string_view fmt) {
-    // здесь ваш код
+    if (fmt.empty()) {
+        return std::unexpected(scan_error{"Empty format specifier"});
+    } else if (fmt == "%d" || fmt == "d") {
+        if (!is_signed_integer<T>()) {
+            return std::unexpected(scan_error{"Specifier 'd' requires signed integer type"});
+        }
+    } else if (fmt == "%u" || fmt == "u") {
+        if (!is_unsigned_integer<T>()) {
+            return std::unexpected(scan_error{"Specifier 'u' requires unsigned integer type"});
+        }
+    } else if (fmt == "%f" || fmt == "f") {
+        if (!is_floating_point<T>()) {
+            return std::unexpected(scan_error{"Specifier 'f' requires floating point type"});
+        }
+    } else if (fmt == "%s" || fmt == "s") {
+        if (!is_string_type<T>()) {
+            return std::unexpected(scan_error{"Specifier 's' requires string type"});
+        }
+    } else {
+        return std::unexpected(scan_error{"Unknown format specifier"});
+    }
+
+    return parse_value<T>(input);
 }
 
 // Функция для проверки корректности входных данных и выделения из обеих строк интересующих данных для парсинга
@@ -70,4 +156,4 @@ parse_sources(std::string_view input, std::string_view format) {
     return std::pair{format_parts, input_parts};
 }
 
-} // namespace stdx::details
+}  // namespace stdx::details
